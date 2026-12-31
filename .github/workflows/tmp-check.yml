@@ -1,0 +1,29 @@
+name: tmp-check
+on:
+  push:
+    branches: ['tmp/**']
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -q -e src/azure-cli-telemetry -e src/azure-cli-core -e src/azure-cli -e src/azure-cli-testsdk pytest flake8
+      - name: Messages are correct with the fix
+        run: python tmp_check.py
+      - name: Existing tests
+        run: |
+          python -m pytest -q src/azure-cli/azure/cli/command_modules/acs/tests/latest/test_custom.py
+          python -m pytest -q src/azure-cli/azure/cli/command_modules/appservice/tests/latest/test_functionapp_commands_thru_mock.py
+      - name: Style
+        run: flake8 --config .flake8 src/azure-cli/azure/cli/command_modules/acs/custom.py src/azure-cli/azure/cli/command_modules/appservice/custom.py
+      - name: Check fails without the fix
+        run: |
+          git checkout 5af7f6b7cc7c74fb9432db9b5f1718882d0b359f -- src/azure-cli/azure/cli/command_modules/acs/custom.py src/azure-cli/azure/cli/command_modules/appservice/custom.py
+          if python tmp_check.py; then echo "passed without the fix"; exit 1; fi
